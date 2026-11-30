@@ -12,7 +12,6 @@ public class FloatingText : MonoBehaviour
 
     void Awake()
     {
-        print("TEST");
         tmp = GetComponent<TextMeshPro>();
         startColor = tmp.color;
     }
