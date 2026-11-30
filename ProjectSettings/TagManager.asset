@@ -79,6 +79,9 @@ TagManager:
   - name: Shop
     uniqueID: 1054851997
     locked: 0
+  - name: CloseButton
+    uniqueID: 816594325
+    locked: 0
   m_RenderingLayers:
   - Default
   m_MigratedRenderPipelines: []

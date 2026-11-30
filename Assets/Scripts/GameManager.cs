@@ -8,7 +8,7 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance;
     private float lastUpdate;
     private GameObject slimes;
-    private BigInteger money = 1000000000;
+    private BigInteger money = 0;
     private BigInteger maxSlimes = 10;
     private BigInteger powerClick = 1;
     private BigInteger autoClickQuantity = 0;
