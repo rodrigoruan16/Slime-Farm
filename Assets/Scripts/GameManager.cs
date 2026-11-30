@@ -209,6 +209,20 @@ public class GameManager : MonoBehaviour
         return slimes.transform.childCount;
     }
 
+    public BigInteger GetGooPerSecond()
+    {
+        if (autoClickQuantity <= 0)
+            return 0;
+
+        BigInteger total = 0;
+        foreach (Transform child in slimes.transform)
+        {
+            SlimeScript slime = child.GetComponent<SlimeScript>();
+            total += autoClickQuantity * slime.GetGooGenerated();
+        }
+        return total;
+    }
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -223,17 +237,12 @@ public class GameManager : MonoBehaviour
         {
             if (Time.time - lastUpdate >= 1f)
             {
-                foreach (Transform child in slimes.transform)
-                {
-                    SlimeScript slime = child.GetComponent<SlimeScript>();
-                    AddMoney(autoClickQuantity * slime.GetGooGenerated());
-                }
-
+                AddMoney(GetGooPerSecond());
                 lastUpdate = Time.time;
             }
         }
 
-
-        moneyText.text = "Goo: " + money.ToString();
+        string perSecond = autoClickQuantity > 0 ? " (+" + GetGooPerSecond() + "/s)" : "";
+        moneyText.text = "Goo: " + money + perSecond;
     }
 }

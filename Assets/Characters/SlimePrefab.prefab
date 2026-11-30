@@ -205,6 +205,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeScript
   gooGenerated: 0
+  floatingTextPrefab: {fileID: 1985235295342888080, guid: 4487d2be65f44b80e867a3241cb7e0f8, type: 3}
 --- !u!82 &1868581234354432349
 AudioSource:
   m_ObjectHideFlags: 0

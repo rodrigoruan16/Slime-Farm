@@ -1,3 +1,4 @@
+using System.Numerics;
 using UnityEngine;
 
 public class SlimeScript : MonoBehaviour
@@ -13,6 +14,9 @@ public class SlimeScript : MonoBehaviour
     [SerializeField]
     private long gooGenerated;
 
+    [SerializeField]
+    private FloatingText floatingTextPrefab;
+
     void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
@@ -27,9 +31,20 @@ public class SlimeScript : MonoBehaviour
 
     private void OnMouseDown()
     {
+        BigInteger money = gm.GetMoneyPerClick(gooGenerated);
+
         gm.RegisterClick();
-        gm.AddMoney(gm.GetMoneyPerClick(gooGenerated));
+        gm.AddMoney(money);
         audioSource.Play();
+
+        print(floatingTextPrefab);
+
+        if (floatingTextPrefab != null)
+        {
+            UnityEngine.Vector3 spawnPos = transform.position + new UnityEngine.Vector3(Random.Range(-0.3f, 0.3f), 0.5f, 0);
+            FloatingText ft = Instantiate(floatingTextPrefab, spawnPos, UnityEngine.Quaternion.identity);
+            ft.Setup("+" + money);
+        }
     }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -47,7 +62,7 @@ public class SlimeScript : MonoBehaviour
     void Action()
     {
         spriteRenderer.flipX = !right_direction;
-        _rb.linearVelocity = new Vector2((right_direction ? 1 : -1) * Random.Range(1f, 2f), _rb.linearVelocity.y);
+        _rb.linearVelocity = new UnityEngine.Vector2((right_direction ? 1 : -1) * Random.Range(1f, 2f), _rb.linearVelocity.y);
     }
 
     void FixedUpdate()
