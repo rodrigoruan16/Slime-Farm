@@ -29,6 +29,11 @@ public class SlimeScript : MonoBehaviour
         return gooGenerated;
     }
 
+    public FloatingText GetFloatingTextPrefab()
+    {
+        return floatingTextPrefab;
+    }
+
     private void OnMouseDown()
     {
         BigInteger money = gm.GetMoneyPerClick(gooGenerated);
@@ -36,8 +41,6 @@ public class SlimeScript : MonoBehaviour
         gm.RegisterClick();
         gm.AddMoney(money);
         audioSource.Play();
-
-        print(floatingTextPrefab);
 
         if (floatingTextPrefab != null)
         {
@@ -75,4 +78,4 @@ public class SlimeScript : MonoBehaviour
     {
 
     }
-}
+}

@@ -50,6 +50,11 @@ public class AchievementButton : MonoBehaviour
 
     private BigInteger GetProgress()
     {
+        // Usa o GameManager direto: o painel pode estar fechado (sem Start ter rodado)
+        GameManager gm = GameManager.Instance;
+        if (gm == null)
+            return 0;
+
         switch (type)
         {
             case AchievementType.Cliques:
@@ -73,9 +78,23 @@ public class AchievementButton : MonoBehaviour
         }
     }
 
-    private bool IsCompleted()
+    public bool IsCompleted()
     {
         return GetProgress() >= target;
+    }
+
+    public bool IsClaimed()
+    {
+        return claimed;
+    }
+
+    // Título da conquista (texto do NameText do item), usado no aviso
+    public string GetTitle()
+    {
+        Transform nameText = transform.parent.Find("NameText");
+        if (nameText == null)
+            return "";
+        return nameText.GetComponent<TMP_Text>().text.Trim().Trim('"').Trim();
     }
 
     private void Update()

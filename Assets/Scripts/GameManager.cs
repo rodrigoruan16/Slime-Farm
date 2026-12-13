@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using TMPro;
 using UnityEngine;
+using Vector3 = UnityEngine.Vector3;
+using Quaternion = UnityEngine.Quaternion;
 
 public class GameManager : MonoBehaviour
 {
@@ -87,10 +89,11 @@ public class GameManager : MonoBehaviour
     }
 
     // Toda criação de slime passa por aqui, para registrar a descoberta
-    private void SpawnSlime(GameObject prefab)
+    private GameObject SpawnSlime(GameObject prefab)
     {
-        Instantiate(prefab, slimes.transform);
+        GameObject slime = Instantiate(prefab, slimes.transform);
         discoveredSlimes.Add(prefab.name);
+        return slime;
     }
 
     // "GreenSlime (1)", "GreenSlime(Clone)" ou "Green Slime" -> "GreenSlime"
@@ -178,12 +181,15 @@ public class GameManager : MonoBehaviour
             return FusionResult.NotAllowed;
 
         money -= GetFusionCost(prefab);
-        RemoveSlimes(prefab.name, 2);
         fusionsDone++;
 
         GameObject next = GetNextTier(prefab);
         FusionResult result;
         float roll = Random.value;
+        bool failed = roll >= fusionRareChance + fusionUpgradeChance;
+
+        // Os dois slimes correm um para o outro e somem
+        Vector3 meetingPoint = RemoveSlimes(prefab.name, 2, failed);
 
         if (roll < fusionRareChance)
         {
@@ -203,17 +209,25 @@ public class GameManager : MonoBehaviour
 
         if (resultPrefab != null)
         {
-            SpawnSlime(resultPrefab);
+            // O slime novo brota no ponto de encontro depois da animação
+            GameObject newSlime = SpawnSlime(resultPrefab);
+            newSlime.transform.position = meetingPoint;
+            newSlime.AddComponent<FusionPop>().Init(FusionAnimationTime);
             fusionsSucceeded++;
             if (result == FusionResult.Rare)
                 rareSlimesObtained++;
         }
 
+        StartCoroutine(ShowFusionText(meetingPoint, result));
+
         UpdateSlimeQuantityText();
         return result;
     }
 
-    private void RemoveSlimes(string slimeName, int amount)
+    private const float FusionAnimationTime = 0.7f;
+
+    // Remove os slimes com a animação de fusão e devolve o ponto onde eles se encontram
+    private Vector3 RemoveSlimes(string slimeName, int amount, bool failed)
     {
         List<Transform> toRemove = new List<Transform>();
         foreach (Transform child in slimes.transform)
@@ -224,12 +238,38 @@ public class GameManager : MonoBehaviour
                 toRemove.Add(child);
         }
 
+        Vector3 meetingPoint = Vector3.zero;
+        foreach (Transform t in toRemove)
+            meetingPoint += t.position;
+        if (toRemove.Count > 0)
+            meetingPoint /= toRemove.Count;
+
         foreach (Transform t in toRemove)
         {
-            // Tira do pai antes de destruir para a contagem atualizar na hora
+            // Tira do pai para a contagem atualizar na hora; a animação destrói depois
             t.SetParent(null);
-            Destroy(t.gameObject);
+            t.gameObject.AddComponent<FusionVanish>().Init(meetingPoint, failed);
         }
+
+        return meetingPoint;
+    }
+
+    private System.Collections.IEnumerator ShowFusionText(Vector3 position, FusionResult result)
+    {
+        yield return new WaitForSeconds(FusionAnimationTime);
+
+        FloatingText prefab = slimePrefabsList.Length > 0
+            ? slimePrefabsList[0].GetComponent<SlimeScript>().GetFloatingTextPrefab()
+            : null;
+        if (prefab == null)
+            yield break;
+
+        string text = result == FusionResult.Failed ? "Puf!"
+            : result == FusionResult.Rare ? "Raro!!"
+            : "Evoluiu!";
+
+        FloatingText ft = Instantiate(prefab, position + Vector3.up * 0.8f, Quaternion.identity);
+        ft.Setup(text);
     }
 
     public int GetFusionsDone() { return fusionsDone; }
@@ -375,7 +415,8 @@ public class GameManager : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-
+        // Avisos de "Conquista desbloqueada!" e bolinha no troféu
+        gameObject.AddComponent<AchievementNotifier>();
     }
 
     // Update is called once per frame
