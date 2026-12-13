@@ -12,7 +12,9 @@ public enum AchievementType
     QuantidadeSlimes, // slimes no prado neste momento
     Upgrades,         // compras de Power Clique + Auto Clique
     SlotsComprados,   // vezes que comprou mais slots
-    SlimesRaros       // slimes especiais obtidos no ovo raro
+    SlimesRaros,      // slimes especiais obtidos (ovo raro ou fusão)
+    Fusoes,           // fusões feitas (com sucesso ou não)
+    FusoesComSucesso  // fusões que geraram um slime
 }
 
 public class AchievementButton : MonoBehaviour
@@ -62,6 +64,10 @@ public class AchievementButton : MonoBehaviour
                 return gm.GetSlotsBought();
             case AchievementType.SlimesRaros:
                 return gm.GetRareSlimesObtained();
+            case AchievementType.Fusoes:
+                return gm.GetFusionsDone();
+            case AchievementType.FusoesComSucesso:
+                return gm.GetFusionsSucceeded();
             default:
                 return 0;
         }
@@ -107,4 +113,4 @@ public class AchievementButton : MonoBehaviour
         if (audioSource != null)
             audioSource.Play();
     }
-}
+}

@@ -21,6 +21,21 @@ public class GameManager : MonoBehaviour
     private int upgradesBought = 0;
     private int slotsBought = 0;
     private int rareSlimesObtained = 0;
+    private int fusionsDone = 0;
+    private int fusionsSucceeded = 0;
+
+    [Header("Fusão (Síntese)")]
+    [Tooltip("Chance de a fusão gerar um slime especial (0.15 = 15%).")]
+    [SerializeField, Range(0f, 1f)] private float fusionRareChance = 0.15f;
+    [Tooltip("Chance de a fusão gerar o slime do nível seguinte (0.55 = 55%). O resto é a chance de falhar.")]
+    [SerializeField, Range(0f, 1f)] private float fusionUpgradeChance = 0.55f;
+    [Tooltip("Custo da fusão = este valor x Goo gerado pelo slime resultante.")]
+    [SerializeField] private long fusionCostMultiplier = 50;
+
+    // Slimes comuns em ordem de nível (do que gera menos Goo para o que gera mais)
+    private List<GameObject> fusionTiers;
+
+    public enum FusionResult { Evolved, Rare, Failed, NotAllowed }
 
     // Slimes já descobertos (nome do prefab, ex.: "BlueSlime"). Usado pela enciclopédia.
     private HashSet<string> discoveredSlimes = new HashSet<string>();
@@ -44,6 +59,8 @@ public class GameManager : MonoBehaviour
         {
             slimePrefabs.Add(slime.name + "Item", slime);
         }
+
+        fusionTiers = BuildFusionTiers(slimePrefabsList, quantitySpecialSlime);
 
         // Slimes que já começam no prado (o verde inicial) contam como descobertos
         foreach (Transform child in slimes.transform)
@@ -76,15 +93,147 @@ public class GameManager : MonoBehaviour
         discoveredSlimes.Add(prefab.name);
     }
 
-    // "GreenSlime (1)" ou "GreenSlime(Clone)" -> "GreenSlime"
+    // "GreenSlime (1)", "GreenSlime(Clone)" ou "Green Slime" -> "GreenSlime"
     private string CleanSlimeName(string name)
     {
         name = name.Replace("(Clone)", "");
         int index = name.IndexOf(" (");
         if (index >= 0)
             name = name.Substring(0, index);
-        return name.Trim();
+        return name.Replace(" ", "");
     }
+
+    // ---------- Fusão (Síntese) ----------
+
+    // Pega os slimes comuns (tudo depois dos especiais) e ordena pelo Goo gerado.
+    // É estático para o script de editor que monta o painel poder usar a mesma regra.
+    public static List<GameObject> BuildFusionTiers(GameObject[] list, int specialCount)
+    {
+        List<GameObject> tiers = new List<GameObject>();
+        for (int i = specialCount; i < list.Length; i++)
+        {
+            if (list[i] != null)
+                tiers.Add(list[i]);
+        }
+        tiers.Sort((a, b) => a.GetComponent<SlimeScript>().GetGooGenerated()
+            .CompareTo(b.GetComponent<SlimeScript>().GetGooGenerated()));
+        return tiers;
+    }
+
+    private int GetTierIndex(GameObject prefab)
+    {
+        return fusionTiers.FindIndex(t => t.name == prefab.name);
+    }
+
+    // Próximo nível. Null quando o slime já está no topo (a evolução vira um especial).
+    public GameObject GetNextTier(GameObject prefab)
+    {
+        int index = GetTierIndex(prefab);
+        if (index < 0 || index >= fusionTiers.Count - 1)
+            return null;
+        return fusionTiers[index + 1];
+    }
+
+    public bool IsFusable(GameObject prefab)
+    {
+        return GetTierIndex(prefab) >= 0;
+    }
+
+    public BigInteger GetFusionCost(GameObject prefab)
+    {
+        GameObject next = GetNextTier(prefab);
+        GameObject reference = next != null ? next : slimePrefabsList[0];
+        return reference.GetComponent<SlimeScript>().GetGooGenerated() * fusionCostMultiplier;
+    }
+
+    public float GetFusionRareChance() { return fusionRareChance; }
+    public float GetFusionUpgradeChance() { return fusionUpgradeChance; }
+
+    public int CountSlimes(string slimeName)
+    {
+        int count = 0;
+        foreach (Transform child in slimes.transform)
+        {
+            if (CleanSlimeName(child.name) == slimeName)
+                count++;
+        }
+        return count;
+    }
+
+    // Para não deixar o prado vazio: só funde se sobrar pelo menos 1 slime mesmo se falhar
+    public bool HasEnoughSlimesToFuse(GameObject prefab)
+    {
+        return CountSlimes(prefab.name) >= 2 && slimes.transform.childCount > 2;
+    }
+
+    public bool CanFuse(GameObject prefab)
+    {
+        return IsFusable(prefab) && HasEnoughSlimesToFuse(prefab) && money >= GetFusionCost(prefab);
+    }
+
+    public FusionResult FuseSlimes(GameObject prefab, out GameObject resultPrefab)
+    {
+        resultPrefab = null;
+        if (!CanFuse(prefab))
+            return FusionResult.NotAllowed;
+
+        money -= GetFusionCost(prefab);
+        RemoveSlimes(prefab.name, 2);
+        fusionsDone++;
+
+        GameObject next = GetNextTier(prefab);
+        FusionResult result;
+        float roll = Random.value;
+
+        if (roll < fusionRareChance)
+        {
+            resultPrefab = slimePrefabsList[Random.Range(0, quantitySpecialSlime)];
+            result = FusionResult.Rare;
+        }
+        else if (roll < fusionRareChance + fusionUpgradeChance)
+        {
+            // No topo da escada, evoluir significa ganhar um especial
+            resultPrefab = next != null ? next : slimePrefabsList[Random.Range(0, quantitySpecialSlime)];
+            result = next != null ? FusionResult.Evolved : FusionResult.Rare;
+        }
+        else
+        {
+            result = FusionResult.Failed;
+        }
+
+        if (resultPrefab != null)
+        {
+            SpawnSlime(resultPrefab);
+            fusionsSucceeded++;
+            if (result == FusionResult.Rare)
+                rareSlimesObtained++;
+        }
+
+        UpdateSlimeQuantityText();
+        return result;
+    }
+
+    private void RemoveSlimes(string slimeName, int amount)
+    {
+        List<Transform> toRemove = new List<Transform>();
+        foreach (Transform child in slimes.transform)
+        {
+            if (toRemove.Count >= amount)
+                break;
+            if (CleanSlimeName(child.name) == slimeName)
+                toRemove.Add(child);
+        }
+
+        foreach (Transform t in toRemove)
+        {
+            // Tira do pai antes de destruir para a contagem atualizar na hora
+            t.SetParent(null);
+            Destroy(t.gameObject);
+        }
+    }
+
+    public int GetFusionsDone() { return fusionsDone; }
+    public int GetFusionsSucceeded() { return fusionsSucceeded; }
 
     public bool IsSlimeDiscovered(string slimeName)
     {
@@ -245,4 +394,4 @@ public class GameManager : MonoBehaviour
         string perSecond = autoClickQuantity > 0 ? " (+" + GetGooPerSecond() + "/s)" : "";
         moneyText.text = "Goo: " + money + perSecond;
     }
-}
+}

@@ -33,6 +33,9 @@ public class EncyclopediaEntry : MonoBehaviour
     private bool revealed = false;
     private bool claimed = false;
 
+    public GameObject GetSlimePrefab() { return slimePrefab; }
+    public string GetDisplayName() { return displayName; }
+
     private void Awake()
     {
         icon = transform.Find("Icon").GetComponent<Image>();
@@ -110,4 +113,4 @@ public class EncyclopediaEntry : MonoBehaviour
         if (audioSource != null)
             audioSource.Play();
     }
-}
+}
