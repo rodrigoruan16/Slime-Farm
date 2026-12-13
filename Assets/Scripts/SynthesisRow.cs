@@ -16,6 +16,9 @@ public class SynthesisRow : MonoBehaviour
     [Tooltip("Por quantos segundos a mensagem de resultado fica na tela.")]
     [SerializeField] private float resultMessageTime = 3f;
 
+    [Tooltip("Fecha o painel ao fundir, para o jogador ver a animação no prado.")]
+    [SerializeField] private bool closePanelOnFuse = true;
+
     private Image icon;
     private TMP_Text nameText;
     private TMP_Text descriptionText;
@@ -121,23 +124,48 @@ public class SynthesisRow : MonoBehaviour
     {
         GameManager.FusionResult result = gm.FuseSlimes(slimePrefab, out GameObject resultPrefab);
 
+        string header, headerColor, body;
         switch (result)
         {
             case GameManager.FusionResult.Evolved:
                 ShowMessage("Sucesso! Nasceu um " + GetSlimeName(resultPrefab) + "!", successColor);
+                header = "Fusão bem-sucedida!"; headerColor = "#8CFF7A";
+                body = "Nasceu um " + GetSlimeName(resultPrefab) + "!";
                 break;
             case GameManager.FusionResult.Rare:
                 ShowMessage("Incrível! Nasceu um slime raro: " + GetSlimeName(resultPrefab) + "!", successColor);
+                header = "Fusão rara!!"; headerColor = "#FFD54A";
+                body = "Nasceu um " + GetSlimeName(resultPrefab) + "!";
                 break;
             case GameManager.FusionResult.Failed:
                 ShowMessage("A fusão falhou... os dois slimes se perderam.", failColor);
+                header = "A fusão falhou..."; headerColor = "#FF7A7A";
+                body = "Os dois slimes se perderam.";
                 break;
             default:
                 return;
         }
 
-        if (audioSource != null)
+        // Com o painel fechando, o som sai pelo banner (o AudioSource da linha seria desligado junto)
+        if (audioSource != null && !closePanelOnFuse)
             audioSource.Play();
+
+        if (closePanelOnFuse)
+        {
+            // Banner no topo depois da animação (o painel some para o jogador ver o prado)
+            if (AchievementNotifier.Instance != null)
+                AchievementNotifier.Instance.ShowBanner(header, headerColor, body, GameManager.FusionAnimationTime);
+            ClosePanel();
+        }
+    }
+
+    private void ClosePanel()
+    {
+        Transform t = transform;
+        while (t != null && t.name != "SynthesisPanel")
+            t = t.parent;
+        if (t != null)
+            t.gameObject.SetActive(false);
     }
 
     private void ShowMessage(string message, Color color)

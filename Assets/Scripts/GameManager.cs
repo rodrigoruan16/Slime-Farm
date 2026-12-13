@@ -224,7 +224,7 @@ public class GameManager : MonoBehaviour
         return result;
     }
 
-    private const float FusionAnimationTime = 0.7f;
+    public const float FusionAnimationTime = 0.7f;
 
     // Remove os slimes com a animação de fusão e devolve o ponto onde eles se encontram
     private Vector3 RemoveSlimes(string slimeName, int amount, bool failed)

@@ -10,13 +10,15 @@ using UnityEngine.UI;
 // É criado sozinho pelo GameManager, não precisa montar nada na cena.
 public class AchievementNotifier : MonoBehaviour
 {
+    public static AchievementNotifier Instance;
+
     private const float CheckInterval = 0.2f;
     private const float SlideTime = 0.3f;
     private const float HoldTime = 2.5f;
 
     private List<AchievementButton> achievements = new List<AchievementButton>();
     private HashSet<AchievementButton> notified = new HashSet<AchievementButton>();
-    private Queue<string> pending = new Queue<string>();
+    private List<string> pending = new List<string>();
 
     private RectTransform toast;
     private TMP_Text toastText;
@@ -24,7 +26,33 @@ public class AchievementNotifier : MonoBehaviour
     private AudioSource audioSource;
 
     private float nextCheck;
+    private int waitingBanners; // banners da fusão esperando a animação terminar
     private bool showing;
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    // Mostra um aviso qualquer no mesmo banner (usado pela fusão)
+    public void ShowBanner(string header, string headerColorHex, string body, float delay = 0f)
+    {
+        StartCoroutine(EnqueueLater(BuildText(header, headerColorHex, body), delay));
+    }
+
+    private IEnumerator EnqueueLater(string text, float delay)
+    {
+        waitingBanners++;
+        if (delay > 0f)
+            yield return new WaitForSeconds(delay);
+        waitingBanners--;
+        pending.Insert(0, text); // resultado da fusão passa na frente dos avisos de conquista
+    }
+
+    private static string BuildText(string header, string headerColorHex, string body)
+    {
+        return "<size=65%><color=" + headerColorHex + ">" + header + "</color></size>\n" + body;
+    }
 
     private void Start()
     {
@@ -74,20 +102,24 @@ public class AchievementNotifier : MonoBehaviour
                 claimable++;
 
             if (notified.Add(a))
-                pending.Enqueue(a.GetTitle());
+                pending.Add(BuildText("Conquista desbloqueada!", "#FFD54A", a.GetTitle()));
         }
 
         if (dot != null)
             dot.SetActive(claimable > 0);
 
-        if (!showing && pending.Count > 0)
-            StartCoroutine(ShowToast(pending.Dequeue()));
+        if (!showing && waitingBanners == 0 && pending.Count > 0 && toast != null)
+        {
+            string next = pending[0];
+            pending.RemoveAt(0);
+            StartCoroutine(ShowToast(next));
+        }
     }
 
-    private IEnumerator ShowToast(string title)
+    private IEnumerator ShowToast(string text)
     {
         showing = true;
-        toastText.text = "<size=65%><color=#FFD54A>Conquista desbloqueada!</color></size>\n" + title;
+        toastText.text = text;
 
         if (audioSource.clip != null)
             audioSource.Play();
